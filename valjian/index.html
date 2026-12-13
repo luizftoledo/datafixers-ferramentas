@@ -8,20 +8,20 @@
   <meta property="og:title" content="Jean ValjIAn | Os Miseráveis em dados">
   <meta property="og:description" content="Uma leitura visual e textual de Os Miseráveis, de Victor Hugo, com capítulos, personagens, cenários, cidades e um chat via Gemini restrito ao ponto de vista de Jean Valjean.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://luizftoledo.github.io/valjIAn/">
-  <meta property="og:image" content="https://luizftoledo.github.io/valjIAn/assets/os_miseraveis_imagens/barricade_scene.png">
+  <meta property="og:url" content="https://ferramentas.datafixers.org/valjian/">
+  <meta property="og:image" content="https://ferramentas.datafixers.org/valjian/assets/os_miseraveis_imagens/barricade_scene.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="stylesheet" href="styles.css?v=20261213">
+  <link rel="icon" href="https://datafixers.org/images/datafixers-icon.svg">
   <script defer src="/assets/course-banner.js?v=20261028-course3" data-df-course-loader></script>
 </head>
 <body>
   <div class="page-shell">
     <header class="topbar">
-      <a class="brand" href="https://luizftoledo.github.io/">Luiz Fernando Toledo</a>
-      <nav class="section-nav">
+      <a class="brand" href="/" aria-label="Data Fixers: todas as ferramentas"><img src="https://datafixers.org/images/datafixers_logo.svg?v=2" width="700" height="150" alt="Data Fixers" style="display:block;width:146px;height:auto"></a>
+      <nav class="section-nav" aria-label="Seções de Os Miseráveis">
         <a href="#characters">Personagens</a>
         <a href="#interactions">Relações</a>
         <a href="#places">Lugares</a>
@@ -36,7 +36,7 @@
           <img src="./assets/os_miseraveis_imagens/barricade_scene.png" alt="Cena coletiva inspirada na barricada de Os Miseráveis." class="hero-banner-image">
         </figure>
         <div class="hero-copy">
-          <p class="eyebrow">luizftoledo.github.io/valjIAn</p>
+          <p class="eyebrow">Jean ValjIAn · Literatura e dados</p>
           <h1>Os Miseráveis em dados</h1>
           <p class="dek">
             Esta página revisita a obra <em>Os Miseráveis</em> a partir de uma análise quantitativa de texto e
@@ -44,7 +44,7 @@
             supervisão minha. Se encontrar erros, <a href="https://luizftoledo.github.io/">por favor me avise</a>!
             A ideia aqui é explorar uma tecnologia que me interessa com um tema que gosto.
           </p>
-          <p class="hero-structure" id="hero-structure"></p>
+          <p class="hero-structure" id="hero-structure" role="status">Carregando o índice do livro…</p>
           <div class="hero-stats" id="hero-stats" aria-label="Estatísticas principais"></div>
         </div>
       </section>
@@ -195,7 +195,7 @@
             </div>
           </div>
         </div>
-        <div id="chapter-summary" class="chapter-summary timeline-summary"></div>
+        <div id="chapter-summary" class="chapter-summary timeline-summary" aria-live="polite"></div>
         <div class="chapter-timeline-shell">
           <div id="chapter-timeline" class="chapter-timeline" aria-label="Linha do tempo de capítulos"></div>
         </div>
@@ -229,7 +229,7 @@
                 <button type="button" id="chat-save-key" class="chat-secondary-button">Salvar chave</button>
                 <button type="button" id="chat-clear-key" class="chat-tertiary-button">Limpar chave</button>
               </div>
-              <p class="chat-config-note" id="chat-config-note">A chave fica só neste navegador. O envio inclui sua pergunta e um recorte interno do livro para orientar a resposta.</p>
+              <p class="chat-config-note" id="chat-config-note">A chave é guardada neste navegador e enviada ao Google para autenticar a consulta. A pergunta e trechos do livro também são enviados ao Gemini.</p>
               <div class="chat-help">
                 <h3>Como pegar sua chave</h3>
                 <ol>
@@ -286,12 +286,12 @@
         <span class="sound-shortcut">Atalho: M</span>
       </div>
       <div class="sound-head-actions">
-        <button type="button" class="sound-toggle" id="soundtrack-toggle" aria-pressed="true">Pausar</button>
+        <button type="button" class="sound-toggle" id="soundtrack-toggle" aria-pressed="false">Tocar</button>
         <button type="button" class="sound-minimize" id="soundtrack-minimize" aria-expanded="true" aria-controls="soundtrack-body" title="Minimizar player (M)">−</button>
       </div>
     </div>
     <div class="sound-player-body" id="soundtrack-body">
-      <p class="sound-status" id="soundtrack-status" aria-live="polite">Tentando iniciar automaticamente em 20%.</p>
+      <p class="sound-status" id="soundtrack-status" aria-live="polite">Toque para iniciar a trilha sonora.</p>
       <div class="sound-controls">
         <button type="button" class="sound-next" id="soundtrack-next">Próxima</button>
         <label class="sound-volume" for="soundtrack-volume">
@@ -325,6 +325,6 @@
   </aside>
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=20261213" defer></script>
 </body>
 </html>

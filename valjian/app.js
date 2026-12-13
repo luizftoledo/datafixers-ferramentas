@@ -125,14 +125,20 @@
   document.addEventListener("DOMContentLoaded", init);
 
   async function init() {
-    const [overview, chapters, chatData] = await Promise.all([
-      fetchJSON("./data/overview.json"),
-      fetchJSON("./data/chapters.json"),
-      fetchJSON("./data/valjean-chat.json"),
-    ]);
+    // Do not block the charts or the chapter explorer on the optional chat index.
+    const chatIndexReady = fetchJSON("./data/valjean-chat.json").catch(() => null);
+    const chaptersReady = fetchJSON("./data/chapters.json").catch(() => null);
+    const overview = await fetchJSON("./data/overview.json").catch(() => null);
+    if (!overview?.meta || !Array.isArray(overview.characters)) {
+      document.getElementById("hero-structure").textContent = "Não foi possível carregar a análise do livro. Recarregue a página para tentar novamente.";
+      document.getElementById("chat").hidden = true;
+      document.querySelector(".chapter-controls").hidden = true;
+      return;
+    }
+    const chapters = await chaptersReady;
 
     overviewPayload = overview;
-    chapterPayload = chapters;
+    chapterPayload = Array.isArray(chapters) ? chapters : [];
     characterAliasDetails = buildCharacterAliasDetails(overview.characters);
 
     renderHero(overview);
@@ -144,10 +150,22 @@
     renderDescriptorGrid(overview.characters);
     renderCriticalReading(overview);
     renderMethodology(overview.methodology, overview.characters);
-    initChapterExplorer(overview.parts, chapters);
-    initChat(chatData, overview);
+    if (chapterPayload.length) initChapterExplorer(overview.parts, chapters);
+    else {
+      document.querySelector(".chapter-controls").hidden = true;
+      document.getElementById("chapter-summary").textContent = "Índice de capítulos indisponível. Os gráficos continuam disponíveis.";
+    }
     initSoundtrack();
     bindCharacterNoteDismiss();
+    const chatData = await chatIndexReady;
+    if (chatData && chapterPayload.length) initChat(chatData, overview);
+    else {
+      const section = document.getElementById("chat");
+      const message = document.createElement("p");
+      message.setAttribute("role", "status");
+      message.textContent = "O chat está indisponível. Recarregue a página para tentar novamente.";
+      section.replaceChildren(message);
+    }
   }
 
   async function fetchJSON(url) {
@@ -587,6 +605,10 @@
 
   function renderInteractionSection(characters, interactions) {
     const container = document.querySelector("#network-chart");
+    if (!window.d3) {
+      container.textContent = "A rede interativa não carregou. Consulte as relações e passagens listadas abaixo.";
+      return;
+    }
     const width = container.clientWidth || 760;
     const config = getInteractionNetworkConfig(width);
     const visibleCharacters = characters.slice(0, config.characterLimit).map((character) => ({
@@ -647,7 +669,7 @@
         index: Number.isInteger(parsed.index) ? clamp(parsed.index, 0, soundtrackPlaylist.length - 1) : 0,
         volume: parsed.userAdjustedVolume ? volume : Math.min(DEFAULT_SOUNDTRACK_VOLUME, volume),
         userAdjustedVolume: Boolean(parsed.userAdjustedVolume),
-        collapsed: Boolean(parsed.collapsed),
+        collapsed: parsed.collapsed ?? matchMedia("(max-width: 700px)").matches,
       };
     } catch (_error) {
       return {
@@ -735,7 +757,7 @@
       saveSoundtrackSettings(soundtrackController);
       if (shouldPlay) {
         soundtrackController.userPaused = false;
-        tryPlay("Tocando.");
+        setSoundtrackStatus("Toque para iniciar a trilha sonora.");
       } else {
         setSoundtrackStatus(`Faixa atual: ${track.title}.`);
       }
@@ -888,7 +910,7 @@
     applyTrack(stored.index, false);
     updateMinimizeControl();
     setSpotifyPanelOpen(false);
-    tryPlay("Tocando.");
+    setSoundtrackStatus("Toque para iniciar a trilha sonora.");
     updateToggle();
   }
 
@@ -1015,6 +1037,10 @@
   function renderInteractionNetwork(characters, interactions, config, selectedKey) {
     const container = document.querySelector("#network-chart");
     container.innerHTML = "";
+    if (!window.d3) {
+      container.textContent = "A rede interativa não carregou. Consulte as relações e passagens listadas abaixo.";
+      return;
+    }
     const width = container.clientWidth || 760;
     const height = config.height;
     const nodes = characters.map((character) => ({ ...character }));

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simulador de reações a reportagens jornalísticas — LFT</title>
+  <title>Simulador de reações a reportagens jornalísticas · Data Fixers</title>
   <meta name="description" content="Simule como diferentes perfis de leitores reagem a uma reportagem jornalística antes de publicá-la.">
   <meta name="robots" content="noindex">
-  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="icon" href="https://datafixers.org/images/datafixers-icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261213">
   <script defer src="/assets/course-banner.js?v=20261028-course3" data-df-course-loader></script>
 </head>
 <body>
@@ -18,16 +18,16 @@
   <!-- top bar -->
   <header class="topbar">
     <div class="topbar-inner">
-      <a href="../index.html" class="topbar-brand">LFT<span class="dot">.</span></a>
+      <a href="https://datafixers.org/index_pt.html" class="topbar-brand"><img src="https://datafixers.org/assets/datafixers-opening-logo.svg?v=2" width="700" height="150" alt="Data Fixers" style="display:block;width:146px;height:auto"></a>
       <span class="topbar-tag">ferramenta experimental</span>
-      <a href="../index.html" class="topbar-back">← portfólio</a>
+      <a href="/" class="topbar-back">Todas as ferramentas</a>
     </div>
   </header>
 
   <!-- hero -->
   <div class="hero">
     <h1>Simulador de reações a <span>reportagens jornalísticas</span></h1>
-    <p>Cole o texto de uma matéria e veja como diferentes perfis de pessoas reagem — antes de publicar. <a href="https://www.linkedin.com/feed/update/urn:li:activity:7439332593113710592/" target="_blank" class="hero-link">Saiba mais sobre o projeto</a></p>
+    <p>Explore reações fictícias a uma reportagem. A simulação não mede a opinião do público. <a href="https://www.linkedin.com/feed/update/urn:li:activity:7439332593113710592/" target="_blank" class="hero-link">Saiba mais sobre o projeto</a></p>
   </div>
 
   <!-- layout -->
@@ -38,6 +38,7 @@
 
       <section class="form-section">
         <h2 class="section-label">Configuração da API</h2>
+        <p class="df-privacy">O texto e a chave vão para o provedor de IA ou para o proxy escolhido. Não envie dados de fontes nem material confidencial. O uso da API pode gerar cobranças.</p>
 
         <div class="form-group">
           <label class="form-label" for="providerSelect">Provedor</label>
@@ -60,9 +61,9 @@
             <input type="password" id="apiKey" class="form-input"
               placeholder="" autocomplete="off" spellcheck="false">
             <button type="button" class="key-toggle" id="keyToggle"
-              title="Mostrar/ocultar" aria-label="Mostrar ou ocultar chave">👁️</button>
+              title="Mostrar/ocultar" aria-label="Mostrar chave" aria-pressed="false">👁️</button>
           </div>
-          <span class="form-hint" id="keyHint">Salva só no seu navegador. Nunca enviada a nenhum servidor.</span>
+          <span class="form-hint" id="keyHint">Usada para autenticar sua consulta no provedor escolhido.</span>
         </div>
 
         <div id="corsWarning" class="cors-warning hidden">
@@ -178,6 +179,6 @@
     <p><strong>Ferramenta experimental.</strong> Os comentários são <em>simulações por inteligência artificial</em> com finalidade jornalística e de pesquisa — não representam opiniões reais de nenhuma pessoa ou organização. <a href="https://www.linkedin.com/feed/update/urn:li:activity:7439332593113710592/" target="_blank">Saiba mais (LinkedIn)</a></p>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261213"></script>
 </body>
 </html>

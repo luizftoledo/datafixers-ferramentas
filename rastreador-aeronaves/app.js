@@ -19,11 +19,18 @@ async function sha(bytes) { return [...new Uint8Array(await crypto.subtle.digest
 const isGzip = bytes => bytes[0] === 0x1f && bytes[1] === 0x8b;
 async function decodeBytes(bytes) { return isGzip(bytes) ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(bytes); }
 function toBase64(bytes) { let out = ''; for (let i = 0; i < bytes.length; i += 16384) out += String.fromCharCode(...bytes.subarray(i, i + 16384)); return btoa(out); }
-async function fetchJson(url) { const r = await fetch(url); if (!r.ok) throw Error(`${r.status} em ${url}`); return r.json(); }
+async function fetchJson(url, signal) { const r = await fetch(url,{signal,cache:'no-cache'}); if (!r.ok) throw Error(`${r.status} em ${url}`); return r.json(); }
 
-async function loadCatalogs() {
-  const [hexdb, airports] = await Promise.all([fetchJson('./hexdb.json'), fetchJson('./airports.json')]);
-  state.airports = airports.airports || [];
+async function loadCatalogs(signal) {
+  const [hexdb, airports] = await Promise.all([fetchJson('./hexdb.json', signal), fetchJson('./airports.json', signal)]);
+  if (!hexdb.registrations || !Object.keys(hexdb.registrations).length || !Array.isArray(airports.airports) || !airports.airports.length) {
+    throw Error('Os catálogos de matrículas ou aeródromos estão incompletos. Tente novamente mais tarde.');
+  }
+  state.airports = airports.airports;
+  const stamp = $('catalog-stamp');
+  const date = (iso) => Number.isFinite(Date.parse(iso)) ? new Date(iso).toLocaleDateString('pt-BR', { timeZone:'UTC' }) : 'data indisponível';
+  stamp.textContent = 'Catálogos gerados em UTC: matrículas, ' + date(hexdb.generated_utc) + '; aeródromos, ' + date(airports.generated_utc) + '. O registro da ANAC é consultado à parte.';
+  stamp.hidden = false;
   return hexdb;
 }
 
@@ -31,7 +38,9 @@ async function readTrace(source, day, signal) {
   const key = `rastreador:v${VERSION}:${source}:${state.hex}:${day}`;
   let cached;
   try { cached = JSON.parse(localStorage.getItem(key)); } catch (_) { /* armazenamento privado ou cheio */ }
-  if (cached && cached.status === 404) return null;
+  // Old cached 404s had no expiry; a late publication must be visible on retry.
+  // The edge proxy enforces a short TTL for missing files.
+  if (cached?.status === 404) cached = null;
   let bytes, collected, httpStatus;
   if (cached?.data) {
     bytes = Uint8Array.from(atob(cached.data), c => c.charCodeAt(0));
@@ -39,12 +48,9 @@ async function readTrace(source, day, signal) {
     httpStatus = 200;
   } else {
     const url = `/api/aeronave/trace?source=${source}&day=${day}&hex=${state.hex}`;
-    const response = await fetch(url, { signal });
+    const response = await fetch(url, { signal, cache: 'no-cache' });
     httpStatus = response.status;
-    if (httpStatus === 404) {
-      try { localStorage.setItem(key, JSON.stringify({ status: 404 })); } catch (_) {}
-      return null;
-    }
+    if (httpStatus === 404) return null;
     if (!response.ok) throw Error(`${sourceName(source)}: HTTP ${httpStatus}`);
     bytes = new Uint8Array(await response.arrayBuffer());
     collected = new Date().toISOString();
@@ -168,25 +174,28 @@ async function downloadEvidence(flights, name) {
 
 async function run(event) {
   event.preventDefault();
-  $('errors').replaceChildren(); $('results').hidden = true; $('progress').hidden = false; $('progress').value = 0;
+  $('errors').replaceChildren(); $('results').hidden = true; $('progress').hidden = true; $('progress').value = 0;
+  $('catalog-stamp').hidden = true; status('');
   let query = $('query').value.trim().toUpperCase().replace(/\s+/g, '');
   // Aceita prefixo brasileiro sem hífen (PPNLR → PP-NLR).
   if (/^P[PRSTU][A-Z0-9]{3}$/.test(query)) query = query.slice(0, 2) + '-' + query.slice(2);
   const from = $('from').value, to = $('to').value;
-  if (!validDay(from) || !validDay(to) || from > to || daysBetween(from, to).length > 400) { alertError('Escolha um intervalo válido de até 400 dias.'); return; }
+  if (to > new Date().toISOString().slice(0,10)) { alertError('A data final não pode estar no futuro (UTC).'); return; }
+  if (!validDay(from) || !validDay(to) || from > to || Date.parse(to) - Date.parse(from) >= 400 * 86400000) { alertError('Escolha um intervalo válido de até 400 dias.'); return; }
   state.controller?.abort(); state.controller = new AbortController();
   state.raw = []; state.flights = []; state.owner = null; state.ownerFiles = [];
   $('cancel').hidden = false; $('search').querySelector('[type=submit]').disabled = true;
   try {
     status('Carregando bases estáticas…');
-    const db = await loadCatalogs();
+    const db = await loadCatalogs(state.controller.signal);
+    if (state.controller.signal.aborted) return;
     state.hex = /^[A-F0-9]{6}$/.test(query) ? query.toLowerCase() : db.registrations?.[query]?.toLowerCase();
     state.reg = /^[A-F0-9]{6}$/.test(query) ? Object.entries(db.registrations || {}).find(([,h]) => h.toLowerCase() === state.hex)?.[0] || '' : query;
     if (!state.hex) { alertError(`Prefixo ${query} não encontrado na base de matrículas. Digite o hex ICAO se souber.`); status('Busca não iniciada.'); return; }
     const days = daysBetween(from, to);
     const jobs = days.flatMap(day => ['lol','adsbx'].map(source => ({ day, source })));
     const points = [], errors = new Set(); let cursor = 0, finished = 0;
-    $('progress').max = jobs.length;
+    $('progress').max = jobs.length; $('progress').hidden = false;
     const worker = async () => {
       while (cursor < jobs.length && !state.controller.signal.aborted) {
         const { day, source } = jobs[cursor++];
@@ -198,18 +207,19 @@ async function run(event) {
     await Promise.all(Array.from({ length: 4 }, worker));
     if (state.controller.signal.aborted) { status('Busca cancelada.'); return; }
     errors.forEach(alertError);
+    if (!state.raw.length) alertError('Não foi possível obter registros para este período. A ausência de dados não prova que a aeronave não voou.');
     state.flights = segmentFlights(points).map(f => ({ ...f, origin: locate(f.points[0], state.airports), destination: locate(f.points.at(-1), state.airports) }));
     $('title').textContent = `${state.reg || state.hex.toUpperCase()} · ${state.hex} · ${from} a ${to}`;
     $('owner-content').textContent = 'Consultando RAB/ANAC…';
     $('results').hidden = false; renderSummary(); renderFlights(); renderMap();
     status(`${state.flights.length} voo(s) detectado(s); ${state.raw.length} arquivo(s) bruto(s) disponível(is).`);
     if (state.reg) await loadRab(state.controller.signal); else $('owner-content').innerHTML = '<p>Consulte o RAB por matrícula. O hex isolado não determina o titular atual.</p>';
-  } catch (error) { if (error.name !== 'AbortError') { alertError(error.message); status('Não foi possível concluir a busca.'); } }
+  } catch (error) { if (error.name === 'AbortError') status('Busca cancelada.'); else { alertError(error.message); status('Não foi possível concluir a busca.'); } }
   finally { $('cancel').hidden = true; $('search').querySelector('[type=submit]').disabled = false; $('progress').hidden = true; }
 }
 
 const today = new Date().toISOString().slice(0,10);
-$('to').value = today;
+$('to').value = today; $('from').max = $('to').max = today;
 $('from').value = new Date(Date.now() - 89 * 86400000).toISOString().slice(0,10);
 $('search').addEventListener('submit', run);
 $('cancel').addEventListener('click', () => state.controller?.abort());

@@ -2594,3 +2594,10 @@ h3 {
     height: 272px;
   }
 }
+
+.topbar .brand{flex:none}.section-nav a{padding-block:6px}.section[id]{scroll-margin-top:130px}
+.topbar a:focus-visible{outline:2px solid var(--secondary);outline-offset:3px}
+@media(max-width:780px){.topbar{position:relative;top:auto;border-radius:14px;gap:8px;margin-bottom:16px}.section-nav{gap:0 14px}.section[id]{scroll-margin-top:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.chapter-controls[hidden], #chat[hidden] { display: none !important; }

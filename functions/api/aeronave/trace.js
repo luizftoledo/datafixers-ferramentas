@@ -33,10 +33,11 @@ export async function onRequest({ request, waitUntil }) {
   } catch (error) {
     return new Response(`Falha ao consultar ${host}: ${error.message}`, { status: 502 });
   }
-  const ttl = day === new Date().toISOString().slice(0, 10) ? 600 : 2592000;
+  // Do not keep a late or missing archive cached for a month.
+  const ttl = upstream.status === 404 || day === new Date().toISOString().slice(0, 10) ? 600 : 2592000;
   const headers = new Headers({
     'Content-Type': upstream.headers.get('content-type') || 'application/json',
-    'Cache-Control': `public, max-age=${ttl}`,
+    'Cache-Control': upstream.ok || upstream.status === 404 ? `public, max-age=${ttl}` : 'no-store',
     'X-Upstream-Status': String(upstream.status),
     'X-Raw-URL': rawUrl,
     'Access-Control-Allow-Origin': '*'

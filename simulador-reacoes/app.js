@@ -19,24 +19,24 @@ const PROVIDERS = {
   openai: {
     label: 'OpenAI',
     placeholder: 'sk-...',
-    hint: 'Salva só no seu navegador. Nunca enviada a nenhum servidor.',
+    hint: 'Salva neste navegador e enviada à OpenAI para autenticar a consulta.',
     models: [
       { value: 'gpt-4o-mini',  label: 'gpt-4o-mini — mais econômico ⭐' },
       { value: 'gpt-4o',       label: 'gpt-4o — mais preciso' },
       { value: 'gpt-4-turbo',  label: 'gpt-4-turbo' },
     ],
-    modelHint: 'gpt-4o-mini custa ~$0,01 por simulação completa.',
+    modelHint: 'O custo depende do modelo e do tamanho do texto.',
   },
   gemini: {
     label: 'Google Gemini',
     placeholder: 'AIza...',
-    hint: 'Chave do Google AI Studio (aistudio.google.com). Salva só no seu navegador.',
+    hint: 'Chave do Google AI Studio. Salva neste navegador e enviada ao Google para autenticar a consulta.',
     models: [
       { value: 'gemini-2.5-flash',      label: 'gemini-2.5-flash — equilíbrio custo/qualidade ⭐' },
       { value: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite — mais rápido e econômico' },
       { value: 'gemini-2.5-pro',        label: 'gemini-2.5-pro — mais preciso e potente' },
     ],
-    modelHint: 'Obtenha sua chave gratuita em aistudio.google.com. O modelo 2.5 Flash é o padrão.',
+    modelHint: 'Consulte a disponibilidade e os limites da sua conta no Google AI Studio.',
   },
   anthropic: {
     label: 'Anthropic (Claude)',
@@ -287,7 +287,8 @@ const addPersonaBtn = document.getElementById('addPersonaBtn');
 
 // ——— Init ————————————————————————————————————————————————
 window.addEventListener('DOMContentLoaded', () => {
-  const savedProvider = localStorage.getItem('sim_provider') || 'gemini';
+  const stored = localStorage.getItem('sim_provider');
+  const savedProvider = Object.hasOwn(PROVIDERS,stored) ? stored : 'gemini';
   providerSelect.value = savedProvider;
   updateProviderUI(savedProvider);
 
@@ -343,7 +344,7 @@ function updateProviderUI(provider) {
 
   // Restore saved model
   const savedModel = localStorage.getItem(`sim_model_${provider}`);
-  if (savedModel) modelSelect.value = savedModel;
+  if (cfg.models.some(m => m.value === savedModel)) modelSelect.value = savedModel;
 
   // Update hints and placeholder
   modelHint.textContent  = cfg.modelHint;
@@ -375,9 +376,7 @@ function renderPersonaChips() {
       html += `
         <span class="chip ${chipClass}">
           ${escHtml(p.emoji)} ${escHtml(p.name)}
-          <span class="info-icon">?
-            <span class="tooltip">${escHtml(p.description)}</span>
-          </span>
+          <button type="button" class="info-icon" aria-label="Sobre o perfil: ${escHtml(p.description)}">?<span class="tooltip" aria-hidden="true">${escHtml(p.description)}</span></button>
         </span>`;
     });
   });
@@ -405,6 +404,8 @@ keyToggleBtn.addEventListener('click', () => {
   const isPwd = apiKeyInput.type === 'password';
   apiKeyInput.type = isPwd ? 'text' : 'password';
   keyToggleBtn.innerHTML = isPwd ? '🙈' : '👁️';
+  keyToggleBtn.setAttribute('aria-pressed',String(isPwd));
+  keyToggleBtn.setAttribute('aria-label', isPwd ? 'Ocultar chave' : 'Mostrar chave');
 });
 
 // ——— Form submit ——————————————————————————————————————————
@@ -566,10 +567,10 @@ async function callOpenAI(apiKey, model, article, context, outlet, customPersona
 async function callGemini(apiKey, model, article, context, outlet, customPersonas) {
   const { system, user } = buildPrompt(article, context, outlet, customPersonas);
   const fullPrompt = `${system}\n\n${user}`;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const resp = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
       contents: [{ parts: [{ text: fullPrompt }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0.85 },
@@ -754,9 +755,7 @@ function renderComments(reactions, threads = {}, analysis = null) {
             <div class="thread-reply-body">
               <span class="thread-reply-name">
                 ${escHtml(r.name || 'Anônimo')}
-                <span class="info-icon">?
-                  <span class="tooltip">${escHtml(pData.description)}</span>
-                </span>
+                <button type="button" class="info-icon" aria-label="Sobre o perfil: ${escHtml(pData.description)}">?<span class="tooltip" aria-hidden="true">${escHtml(pData.description)}</span></button>
               </span>
               <span class="thread-reply-role">${escHtml(r.role || '')}</span>
               <p class="thread-reply-text">${escHtml(r.comment || '')}</p>
@@ -779,9 +778,7 @@ function renderComments(reactions, threads = {}, analysis = null) {
           <div class="comment-meta">
             <span class="comment-name">
               ${escHtml(c.name || 'Anônimo')}
-              <span class="info-icon">?
-                <span class="tooltip">${escHtml(pData.description)}</span>
-              </span>
+              <button type="button" class="info-icon" aria-label="Sobre o perfil: ${escHtml(pData.description)}">?<span class="tooltip" aria-hidden="true">${escHtml(pData.description)}</span></button>
             </span>
             <span class="comment-role">${escHtml(c.role || '')}</span>
             ${isTop ? '<span class="top-badge">🔥 mais curtido</span>' : ''}
@@ -806,7 +803,7 @@ function renderComments(reactions, threads = {}, analysis = null) {
 // ——— Error ———————————————————————————————————————————————
 function showError(msg) {
   resultsContent.innerHTML = `
-    <div class="error-state">
+    <div class="error-state" role="alert">
       <span class="err-icon">⚠️</span>
       <span class="err-title">Algo deu errado</span>
       <span class="err-desc">${escHtml(msg)}</span>
@@ -818,7 +815,7 @@ function humanizeError(err, provider) {
   const msg = err.message || '';
   // Gemini quota / rate limit
   if (msg.includes('free_tier') || msg.includes('Quota exceeded') || msg.includes('RESOURCE_EXHAUSTED')) {
-    return 'Cota gratuita do Gemini atingida. Tente trocar para gemini-1.5-flash no seletor de modelo, ou aguarde alguns minutos e tente novamente.';
+    return 'A cota disponível do Gemini foi atingida. Confira os limites do projeto no Google AI Studio antes de tentar novamente.';
   }
   if (msg.includes('retry') && msg.includes('s.')) {
     // extract seconds from message like "retry in 16.9s"
